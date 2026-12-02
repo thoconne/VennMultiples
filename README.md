@@ -18,16 +18,38 @@ The graphical user interface allows easy upload of data and customization of plo
 
 ## Installation
 
-To run the application locally, users will need to install R and the required R packages. RStudio is recommended.
+The application was developed in R using the Shiny framework.
+
+### Software requirements
 
 - R: https://cran.r-project.org/
-- RStudio: https://posit.co/download/rstudio-desktop/
+- RStudio (recommended): https://posit.co/download/rstudio-desktop/
 
-## Running the Application
+### Installing required R packages
 
-Download the repository by selecting Code > Download ZIP on the GitHub repository page.
+Download this repository by clicking **Code > Download ZIP** on the GitHub repository page. Extract the downloaded files into a local directory.
 
-Extract the downloaded files, open app.R in RStudio, and click Run App.
+Open `install_packages.R` in RStudio and click **Source** to install all required R packages.
+
+Alternatively, set your R working directory to the application folder and run:
+
+source("install_packages.R")
+
+The installation script automatically identifies and installs any missing packages.
+
+### Launching the application
+
+Open `app.R` in RStudio and click **Run App**.
+
+Alternatively, run the following command from the application directory:
+
+shiny::runApp()
+
+### Testing the application
+
+The application includes a built-in example dataset containing four groups. Select **Use example dataset** in the sidebar to explore the application's features without uploading a CSV file.
+
+Users can switch between pairwise and triple-group comparisons, customize group names and colors, adjust plot appearance, explore shared and unique elements, and export diagrams and overlap tables.
 
 ## Example Data
 
