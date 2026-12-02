@@ -16,19 +16,45 @@ The graphical user interface allows easy upload of data and customization of plo
 - Interactive identification of shared and unique dataset elements and simple download of summary tables
 - User-friendly graphical interface
 
-### Pairwise Venn Diagrams
+## Pairwise Venn Diagrams
 
 VennMultiples automatically generates pairwise comparisons
 across all groups in an uploaded dataset.
 
 ![Pairwise Venn Diagrams](images/Pairwise_set.png)
 
-### Triple Venn Diagrams
+## Triple Venn Diagrams
 
 Users can switch to three-group comparisons to explore
 more complex relationships among datasets.
 
 ![Triple Venn Diagrams](images/Triplet_set.png)
+
+## Example Datasets
+
+VennMultiples includes a built-in example dataset that allows
+users to explore the application without uploading a file.
+
+Additional example datasets are provided in the
+[example_data](example_data/) directory.
+
+| Dataset | Description |
+|---|---|
+| [Four groups](example_data/Example_4_Group_Dataset.csv) | Basic example with four groups |
+| [Five groups](example_data/Example_5_Group_Dataset.csv) | Basic example with five groups |
+| [Six groups](example_data/Example_6_Group_Dataset.csv) | Basic example with six groups |
+| [Five group gene set](example_data/Example_5_Group_Gene_List.csv) | Example of RNA data with five sets |
+
+### Input Data Format
+
+Input files should be in CSV format with one column per group.
+
+- The first row should contain the group names.
+- Each subsequent row should contain an item identifier.
+- Groups do not need to contain the same number of items.
+- Empty cells and missing values are automatically removed.
+- Duplicate entries within each group are automatically removed.
+- Item identifiers may be numeric or text-based.
 
 ## Installation
 
