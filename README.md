@@ -16,6 +16,20 @@ The graphical user interface allows easy upload of data and customization of plo
 - Interactive identification of shared and unique dataset elements and simple download of summary tables
 - User-friendly graphical interface
 
+### Pairwise Venn Diagrams
+
+VennMultiples automatically generates pairwise comparisons
+across all groups in an uploaded dataset.
+
+![Pairwise Venn Diagrams](images/Pairwise_set.png)
+
+### Triple Venn Diagrams
+
+Users can switch to three-group comparisons to explore
+more complex relationships among datasets.
+
+![Triple Venn Diagrams](images/Triplet_set.png)
+
 ## Installation
 
 The application was developed in R using the Shiny framework.
