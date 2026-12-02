@@ -6,7 +6,8 @@ library(ggplot2)
 library(colourpicker)   
 library(dplyr)
 library(patchwork)
-library(eulerr)   
+library(eulerr)
+library(svglite)
 
 
 # ── UI ──────────────────────────────────────────────────────
