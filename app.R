@@ -8,6 +8,7 @@ library(dplyr)
 library(patchwork)
 library(eulerr)
 library(svglite)
+library(grid)
 
 
 # ── UI ──────────────────────────────────────────────────────
@@ -30,7 +31,7 @@ ui <- fluidPage(
   "))),
   
   titlePanel(
-    div(h2("Pairwise & Triple Venn Diagrams"),
+    div(h2("Venn Multiples"),
         p(style = "color:#777; font-size:14px; margin-top:-8px;",
           "Upload a CSV — one column per group. Switch between pairwise and 3-group comparisons."))
   ),
@@ -62,6 +63,10 @@ ui <- fluidPage(
                               choices = c("Pairwise (2 groups)" = "pair",
                                           "Triple (3 groups)"   = "triple"),
                               selected = "pair", inline = TRUE),
+                 radioButtons("area_scale", "Area scaling",
+                              choices = c("Global (common scale)" = "global",
+                                          "Independent (fit each panel)" = "local"),
+                              selected = "global"),
                  sliderInput("alpha",  "Circle transparency", 0.1, 0.8, 0.35, 0.05),
                  sliderInput("lbl_sz", "Label font size",     2,   7,   4,    0.5),
                  checkboxInput("show_n", "Show group totals in title", value = TRUE),
@@ -90,6 +95,7 @@ ui <- fluidPage(
     mainPanel(width = 9,
               
               plotOutput("venn_grid", height = "650px"),
+              textOutput("fit_notice"),
               br(),
               
               # ── Explore section ───────────────────────────────────
@@ -148,7 +154,7 @@ server <- function(input, output, session) {
       )
     } else {
       req(input$file)
-      read.csv(input$file$datapath, stringsAsFactors = FALSE)
+      read.csv(input$file$datapath, stringsAsFactors = FALSE, colClasses = "character", check.names = FALSE)
     }
   })
   
@@ -198,97 +204,144 @@ server <- function(input, output, session) {
             plot.margin = margin(1, 1, 0, 1))
   }
   
-  # ── Pairwise Venn plot (area-proportional via eulerr) ─────
-  # Circle sizes reflect the number of elements; label positions
-  # are computed by eulerr, so numbers always land in the right region.
-  pair_venn_plot <- function(v1, v2, lab1, lab2, colors, alpha, lbl_sz, show_n) {
-    s1 <- clean_vector(v1)
-    s2 <- clean_vector(v2)
-    
-    n1 <- length(s1); n2 <- length(s2)
-    n12 <- length(intersect(s1, s2))
-    
-    # Disjoint region sizes fed to eulerr
-    combo <- c(A = n1 - n12, B = n2 - n12)
-    combo["A&B"] <- n12
-    fit <- eulerr::euler(combo, input = "disjoint")
-    
-    pcols <- c(colors[[lab1]], colors[[lab2]])
-    g <- plot(fit,
-              fills      = list(fill = pcols, alpha = alpha),
-              edges      = list(col = pcols, lwd = 1.6),
-              labels     = list(labels = c(lab1, lab2), col = pcols,
-                                font = 2, cex = lbl_sz / 4),
-              quantities = list(type = "counts", col = "gray20",
-                                cex = lbl_sz / 4))
-    
-    title_str <- if (show_n)
-      paste0("<span style='color:", colors[[lab1]], "'>**", lab1, " (", n1, ")**</span>",
-             " vs ",
-             "<span style='color:", colors[[lab2]], "'>**", lab2, " (", n2, ")**</span>")
-    else
-      paste0("<span style='color:", colors[[lab1]], "'>**", lab1, "**</span>",
-             " vs ",
-             "<span style='color:", colors[[lab2]], "'>**", lab2, "**</span>")
-    
-    title_strip(title_str, size = 15) /
-      patchwork::wrap_elements(full = g) +
-      patchwork::plot_layout(heights = c(1, 9))
-  }
-  
-  # ── Triple Venn plot (area-proportional via eulerr) ───────
-  triple_venn_plot <- function(v1, v2, v3, lab1, lab2, lab3,
-                               colors, alpha, lbl_sz, show_n) {
-    s1 <- clean_vector(v1)
-    s2 <- clean_vector(v2)
-    s3 <- clean_vector(v3)
-    
-    n1   <- length(s1); n2 <- length(s2); n3 <- length(s3)
-    n12  <- length(intersect(s1, s2))
-    n13  <- length(intersect(s1, s3))
-    n23  <- length(intersect(s2, s3))
-    n123 <- length(Reduce(intersect, list(s1, s2, s3)))
-    
-    # Disjoint region sizes (inclusion-exclusion) fed to eulerr.
-    combo <- c(A = n1 - n12 - n13 + n123,
-               B = n2 - n12 - n23 + n123,
-               C = n3 - n13 - n23 + n123)
-    combo["A&B"]   <- n12 - n123
-    combo["A&C"]   <- n13 - n123
-    combo["B&C"]   <- n23 - n123
-    combo["A&B&C"] <- n123
-    # shape = "ellipse" gives the fit more freedom than circles: three circles
-    
-    fit <- eulerr::euler(combo, input = "disjoint", shape = "ellipse")
-    
-    pcols <- c(colors[[lab1]], colors[[lab2]], colors[[lab3]])
-    g <- plot(fit,
-              fills      = list(fill = pcols, alpha = alpha),
-              edges      = list(col = pcols, lwd = 1.6),
-              labels     = list(labels = c(lab1, lab2, lab3), col = pcols,
-                                font = 2, cex = lbl_sz / 4),
-              quantities = list(type = "counts", col = "gray20",
-                                cex = lbl_sz / 4))
-    
-    if (show_n) {
-      title_str <- paste0(
-        "<span style='color:", colors[[lab1]], "'>**", lab1, "(", n1, ")**</span>", " &middot; ",
-        "<span style='color:", colors[[lab2]], "'>**", lab2, "(", n2, ")**</span>", " &middot; ",
-        "<span style='color:", colors[[lab3]], "'>**", lab3, "(", n3, ")**</span>"
-      )
-    } else {
-      title_str <- paste0(
-        "<span style='color:", colors[[lab1]], "'>**", lab1, "**</span>", " &middot; ",
-        "<span style='color:", colors[[lab2]], "'>**", lab2, "**</span>", " &middot; ",
-        "<span style='color:", colors[[lab3]], "'>**", lab3, "**</span>"
-      )
+  # ── Fit geometry once per comparison ───────────────────────
+  # Areas are expressed in element-count units. A single uniform
+  # rescaling preserves all relative areas and overlap geometry.
+  fit_comparison <- function(sets, labels) {
+    m <- length(sets)
+    ids <- LETTERS[seq_len(m)]
+    totals <- setNames(lengths(sets), ids)
+    values <- unique(unlist(sets, use.names = FALSE))
+    masks <- seq_len(2^m - 1L)
+    region_names <- vapply(masks, function(mask) {
+      paste(ids[bitwAnd(mask, 2^(seq_len(m)-1L)) != 0], collapse = "&")
+    }, character(1))
+    membership <- integer(length(values))
+    for (j in seq_len(m)) {
+      membership <- membership + as.integer(values %in% sets[[j]]) * 2^(j-1L)
     }
-    
-    title_strip(title_str, size = 15, lineheight = 1.1) /
-      patchwork::wrap_elements(full = g) +
+    combo <- setNames(tabulate(membership, nbins = length(masks)), region_names)
+    active <- ids[totals > 0]
+    geom <- data.frame(h = numeric(), k = numeric(), a = numeric(),
+                       b = numeric(), phi = numeric(), id = character())
+    diag_error <- 0
+    if (length(active) == 1L) {
+      r <- sqrt(totals[active] / pi)
+      geom <- data.frame(h = 0, k = 0, a = unname(r), b = unname(r),
+                         phi = 0, id = active)
+    } else if (length(active) >= 2L) {
+      keep <- vapply(strsplit(names(combo), "&", fixed = TRUE),
+                     function(x) all(x %in% active), logical(1))
+      fit <- eulerr::euler(combo[keep], input = "disjoint",
+                            shape = if (length(active) == 2L) "circle" else "ellipse")
+      geom <- as.data.frame(coef(fit))
+      geom$id <- rownames(geom)
+      geom <- geom[match(active, geom$id), , drop = FALSE]
+      if (any(!is.finite(as.matrix(geom[, c("h", "k", "a", "b", "phi")]))) ||
+          any(geom$a <= 0 | geom$b <= 0)) stop("Invalid fitted ellipse geometry.")
+      # Normalize total fitted set area to total observed set size.
+      # This is one factor per fit, NOT one factor per ellipse.
+      factor <- sqrt(sum(totals) / sum(pi * geom$a * geom$b))
+      geom[, c("h", "k", "a", "b")] <- geom[, c("h", "k", "a", "b")] * factor
+      diag_error <- fit$diagError
+    }
+    # Exact axis-aligned bounds of rotated ellipses.
+    if (nrow(geom)) {
+      dx <- sqrt((geom$a*cos(geom$phi))^2 + (geom$b*sin(geom$phi))^2)
+      dy <- sqrt((geom$a*sin(geom$phi))^2 + (geom$b*cos(geom$phi))^2)
+      xr <- range(geom$h-dx, geom$h+dx)
+      yr <- range(geom$k-dy, geom$k+dy)
+      geom$h <- geom$h - mean(xr)
+      geom$k <- geom$k - mean(yr)
+      half <- max(diff(xr), diff(yr))/2
+    } else half <- 0
+    list(geom = geom, totals = totals, labels = labels, combo = combo,
+         region_names = region_names, half = half, diag_error = diag_error)
+  }
+
+  # ── Find positions inside the correct disjoint regions ──────
+  # Candidate points are scored by their distance from boundaries
+  # in normalized ellipse coordinates. Very small regions may not
+  # contain a sampled point; report their counts separately.
+  region_positions <- function(model) {
+    g <- model$geom
+    out <- data.frame(x = numeric(), y = numeric(), Count = integer())
+    missing <- character()
+    if (!nrow(g)) return(list(points = out, missing = missing))
+    lim <- model$half
+    axis <- seq(-lim, lim, length.out = 181)
+    xy <- expand.grid(x = axis, y = axis)
+    # Add ellipse centers and samples just inside/outside boundaries.
+    theta <- seq(0, 2*pi, length.out = 721)
+    for (j in seq_len(nrow(g))) {
+      e <- g[j, ]
+      xy <- rbind(xy, data.frame(x = e$h, y = e$k))
+      for (r in c(0.98, 0.999, 1.001, 1.02)) {
+        u <- r*e$a*cos(theta); v <- r*e$b*sin(theta)
+        xy <- rbind(xy, data.frame(x = e$h + u*cos(e$phi)-v*sin(e$phi),
+                                  y = e$k + u*sin(e$phi)+v*cos(e$phi)))
+      }
+    }
+    mask <- integer(nrow(xy)); clearance <- rep(Inf, nrow(xy))
+    for (j in seq_len(nrow(g))) {
+      e <- g[j, ]; dx <- xy$x-e$h; dy <- xy$y-e$k
+      rho <- sqrt(((dx*cos(e$phi)+dy*sin(e$phi))/e$a)^2 +
+                  ((-dx*sin(e$phi)+dy*cos(e$phi))/e$b)^2)
+      mask <- mask + as.integer(rho < 1) * 2^(match(e$id, names(model$totals))-1L)
+      clearance <- pmin(clearance, abs(rho-1)*min(e$a,e$b))
+    }
+    for (i in which(model$combo > 0)) {
+      candidates <- which(mask == i)
+      if (length(candidates)) {
+        best <- candidates[which.max(clearance[candidates])]
+        out <- rbind(out, data.frame(x = xy$x[best], y = xy$y[best],
+                                     Count = unname(model$combo[i])))
+      } else {
+        missing <- c(missing, paste0(model$region_names[i], "=", model$combo[i]))
+      }
+    }
+    list(points = out, missing = missing)
+  }
+
+  # ── Draw fitted ellipses on a fixed square coordinate system ─
+  draw_comparison <- function(model, half, colors, alpha, lbl_sz, show_n) {
+    g <- model$geom
+    labels <- model$labels
+    ids <- names(model$totals)
+    pcols <- setNames(unname(colors[labels]), ids)
+    theta <- seq(0, 2*pi, length.out = 721)
+    polygons <- lapply(seq_len(nrow(g)), function(j) {
+      e <- g[j, ]; u <- e$a*cos(theta); v <- e$b*sin(theta)
+      data.frame(x = e$h + u*cos(e$phi)-v*sin(e$phi),
+                 y = e$k + u*sin(e$phi)+v*cos(e$phi), id = e$id)
+    })
+    p <- ggplot()
+    if (length(polygons)) {
+      poly <- do.call(rbind, polygons)
+      p <- p + geom_polygon(data = poly, aes(x, y, group = id, fill = id),
+                            alpha = alpha, colour = NA) +
+        geom_path(data = poly, aes(x, y, group = id, colour = id), linewidth = 0.6) +
+        scale_fill_manual(values = pcols) + scale_colour_manual(values = pcols)
+    }
+    p <- p + geom_text(data = model$positions$points, aes(x, y, label = Count),
+                       size = lbl_sz, colour = "gray20") +
+      coord_fixed(xlim = c(-half, half), ylim = c(-half, half), expand = FALSE) +
+      theme_void() + theme(legend.position = "none", plot.margin = margin(0,0,0,0),
+                           plot.background = element_rect(fill = "white", colour = NA))
+    # Force a square physical viewport even in rectangular grid cells.
+    square <- grid::grobTree(ggplotGrob(p), vp = grid::viewport(
+      width = grid::unit(1, "snpc"), height = grid::unit(1, "snpc")))
+    title_parts <- vapply(seq_along(labels), function(j) {
+      label <- htmltools::htmlEscape(labels[j])
+      if (show_n) label <- paste0(label, " (", model$totals[j], ")")
+      paste0("<span style='color:", pcols[j], "'>**", label, "**</span>")
+    }, character(1))
+    title_str <- paste(title_parts, collapse = if (length(ids)==2) " vs " else " &middot; ")
+    title_strip(title_str, size = 15) /
+      patchwork::wrap_elements(full = square) +
       patchwork::plot_layout(heights = c(1, 9))
   }
-  
+
   # ── Layout string ─────────────────────────────────────────
   make_layout <- function(k) {
     LETTERS_ext <- c(LETTERS, paste0("A", LETTERS))
@@ -315,27 +368,43 @@ server <- function(input, output, session) {
     paste(c("", rows, ""), collapse="\n")
   }
   
-  # ── All plots ─────────────────────────────────────────────
-  all_plots <- reactive({
-    df <- raw_df(); labels <- group_labels()
-    colors <- group_colors(); k <- length(labels)
-    
-    if (input$mode == "pair") {
-      pairs <- combn(k, 2, simplify=FALSE)
-      lapply(pairs, function(p)
-        pair_venn_plot(df[[p[1]]], df[[p[2]]],
-                       labels[p[1]], labels[p[2]], colors,
-                       input$alpha, input$lbl_sz, input$show_n))
-    } else {
-      if (k < 3) return(list())
-      trips <- combn(k, 3, simplify=FALSE)
-      lapply(trips, function(p)
-        triple_venn_plot(df[[p[1]]], df[[p[2]]], df[[p[3]]],
-                         labels[p[1]], labels[p[2]], labels[p[3]], colors,
-                         input$alpha, input$lbl_sz, input$show_n))
-    }
+  # ── Fit all comparisons before choosing the common scale ───
+  fitted_models <- reactive({
+    df <- raw_df(); labels <- group_labels(); k <- length(labels)
+    m <- if (input$mode == "pair") 2L else 3L
+    validate(need(k >= m, "Not enough groups for this comparison."),
+             need(k <= 6, "Please upload at most six groups."),
+             need(!anyDuplicated(labels), "Group names must be unique."))
+    sets <- lapply(df, clean_vector)
+    lapply(combn(k, m, simplify = FALSE), function(idx) {
+      model <- fit_comparison(sets[idx], labels[idx])
+      model$positions <- region_positions(model)
+      model
+    })
   })
-  
+
+  all_plots <- reactive({
+    models <- fitted_models(); colors <- group_colors()
+    common_half <- max(1e-8, vapply(models, function(x) x$half, numeric(1))) * 1.12
+    if (common_half < 1e-7) common_half <- 1
+    lapply(models, function(model) {
+      half <- if (input$area_scale == "global" || model$half == 0) common_half else model$half * 1.12
+      draw_comparison(model, half, colors, input$alpha, input$lbl_sz, input$show_n)
+    })
+  })
+
+  output$fit_notice <- renderText({
+    models <- fitted_models()
+    err <- max(vapply(models, function(x) x$diag_error, numeric(1)), na.rm = TRUE)
+    missing <- vapply(models, function(x) {
+      if (!length(x$positions$missing)) return("")
+      paste0(paste(x$labels, collapse = " / "), ": ", paste(x$positions$missing, collapse = ", "))
+    }, character(1))
+    paste0("Maximum eulerr region proportion error: ", sprintf("%.2f%%", 100*err),
+           ". ", if (any(nzchar(missing))) paste0("Positive regions without a label position (A/B/C refer to panel order): ",
+              paste(missing[nzchar(missing)], collapse = "; "), ". See Explore a Comparison for exact counts.") else "")
+  })
+
   # ── Final plot ────────────────────────────────────────────
   final_plot <- reactive({
     plots <- all_plots(); labels <- group_labels(); k <- length(labels)
@@ -343,7 +412,7 @@ server <- function(input, output, session) {
     total <- length(plots)
     layout_str <- if (input$mode == "pair") make_layout(k)
     else make_layout_triple(total)
-    patchwork::wrap_plots(plots, design=layout_str) +
+    patchwork::wrap_plots(plots, design=layout_str, widths = 1, heights = 1) +
       patchwork::plot_annotation(
         title = paste(if(input$mode=="pair") "Pairwise" else "Triple",
                       "Venn Diagrams:", paste(labels, collapse=" – ")),
