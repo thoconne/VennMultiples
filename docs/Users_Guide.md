@@ -51,7 +51,7 @@ Note that the triplet comparisons use ellipses rather than circles, allowing for
 
 ## 4. Customizing Visualizations
 
-The **GROUP COLORS** section of the interface allows users to change the colors assigned to each group. The **PLOT CONTROLS** section allows users to switch between pairwise and triplet representations of the data. The transparency of the shapes and the label font size can also be adjusted. A toggle allows users to show or hide the group totals in each tile.
+The **GROUP COLORS** section of the interface allows users to change the colors assigned to each group. The **PLOT CONTROLS** section allows users to switch between pairwise and triplet representations of the data. The transparency of the shapes and the label font size can also be adjusted. The areas of the circles and ellipses in the diagrams are proportional to the number of elements in each shape.  The Area scaling option allows for all of the individual diagrams to be set to a commons scale or each can be independent. A toggle allows users to show or hide the group totals in each tile.
 
 ## 5. Exploring Specific Group Overlaps and Overall Summary
 
